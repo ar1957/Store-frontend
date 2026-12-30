@@ -514,7 +514,7 @@ const handleBillingFormDataChange = (data: Record<string, string>) => {
               <a href={`/${countryCode}/terms`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">terms and conditions</a>,{" "}
               <a href={`/${countryCode}/purchase-terms`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">purchase terms</a>,{" "}
               <a href={`/${countryCode}/glp1-waiver`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">GLP-1 treatment laboratory testing waiver</a>,{" "}
-              <a href={`/${countryCode}/glp1-treatment-consent`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">informed consent for GLP-1 and GLP-1/GIP treatments</a>,{" "}
+              <a href={`/${countryCode}/glp1-treatment-consent`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">Informed Consent for GLP-1, Peptide &amp; Wellness Treatments</a>,{" "}
               <a href={`/${countryCode}/lab-work-waiver`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">baseline lab work waiver</a>, and{" "}
               <a href={`/${countryCode}/shipping-policy`} target="_blank" rel="noopener noreferrer" className="text-ui-fg-interactive hover:underline">shipping, refund and return policy</a>.
             </span>
@@ -568,18 +568,27 @@ const handleBillingFormDataChange = (data: Record<string, string>) => {
               authorizeNetCardData={isAuthorizeNet ? authorizeNetCardData : undefined}
               data-testid="submit-order-button"
               onBeforeSubmit={async () => {
-                try {
-                  const formData = new FormData(addressFormRef.current!)
-                  if (sameAsBilling) {
-                    formData.set("same_as_billing", "on")
-                  } else {
-                    Object.entries(billingFormData).forEach(([key, value]) => {
-                      formData.set(key, value)
-                    })
-                  }
-                  await saveShippingAddress(formData)
-                } catch {
-                  // non-fatal
+                // MUST succeed before any payment is attempted. The "Place
+                // order" button is enabled from what's typed in the form, but
+                // the details only reach the cart here — if this save fails
+                // and we carry on, the card is charged and the order is
+                // created with no name/email/address (order #437, 2026-11-04).
+                // Every payment button aborts when this throws.
+                if (!addressFormRef.current) {
+                  throw new Error("We couldn't read your shipping details. Please refresh the page and try again. You have not been charged.")
+                }
+                const formData = new FormData(addressFormRef.current)
+                if (sameAsBilling) {
+                  formData.set("same_as_billing", "on")
+                } else {
+                  Object.entries(billingFormData).forEach(([key, value]) => {
+                    formData.set(key, value)
+                  })
+                }
+                const saveError = await saveShippingAddress(formData)
+                if (saveError) {
+                  console.error("[checkout] saveShippingAddress failed:", saveError)
+                  throw new Error("We couldn't save your contact and shipping details. Please refresh the page and try again. You have not been charged.")
                 }
               }}
             />
